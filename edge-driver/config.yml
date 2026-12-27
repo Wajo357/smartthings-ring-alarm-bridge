@@ -1,4 +1,4 @@
-name: "Ring Alarm Bridge"
+name: "Unofficial LAN Bridge for Ring Alarm"
 packageKey: "ring-alarm-lan-bridge"
 permissions:
   lan: {}
