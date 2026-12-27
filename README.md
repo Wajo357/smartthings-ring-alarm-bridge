@@ -27,7 +27,7 @@ Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ri
 ## Quick Setup Guide
 
 ### Step 1: Install the SmartThings Edge Driver
-1. Enroll your SmartThings Hub in the community channel (`Wajo357 LAN Edge Drivers`) and install **Unofficial LAN Bridge for Ring Alarm** onto your hub.
+1. Enroll your SmartThings Hub in the [**Wajo357 SmartThings Edge Drivers**](https://https://smartthings.com/invite/o3jVLzv53R2V) channel and install **Unofficial LAN Bridge for Ring Alarm** onto your hub.
    *(Developers can also package and install `edge-driver/` directly using the SmartThings CLI.)*
 
 ### Step 2: Set Up the Raspberry Pi Bridge
