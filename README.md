@@ -34,7 +34,7 @@ Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ri
 Clone this repository on your Raspberry Pi and run the interactive installer:
 
 ```bash
-git clone https://github.com ~/ring-bridge
+git clone https://github.com/Wajo357/smartthings-ring-alarm-bridge.git ~/ring-bridge
 cd ~/ring-bridge
 ./install.sh
 ```
