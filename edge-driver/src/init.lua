@@ -120,12 +120,24 @@ local function discovery_handler(driver, _, should_continue)
   local data = http_json("GET", string.format("http://%s:%d/api/devices", ip, HTTP_PORT))
   if not data or type(data.devices) ~= "table" then return end
   local existing = {}
+  local inc_contact = true
+  local inc_motion = true
+  local inc_safety = true
   for _, dev in ipairs(driver:get_devices()) do
     existing[dev.device_network_id] = true
+    if dev.preferences then
+      if dev.preferences.includeContact == false then inc_contact = false end
+      if dev.preferences.includeMotion == false then inc_motion = false end
+      if dev.preferences.includeSafety == false then inc_safety = false end
+    end
   end
   for _, item in ipairs(data.devices) do
     local prof = PROFILE_MAP[item.kind]
-    if prof and item.zid then
+    local allowed = (item.discoverable ~= false)
+    if item.kind == "contact" and not inc_contact then allowed = false end
+    if item.kind == "motion" and not inc_motion then allowed = false end
+    if (item.kind == "smoke" or item.kind == "co") and not inc_safety then allowed = false end
+    if prof and item.zid and allowed then
       local dni = "ring-" .. item.zid
       if not existing[dni] then
         driver:try_create_device({

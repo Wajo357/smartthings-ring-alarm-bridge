@@ -1,0 +1,5 @@
+{
+  "includeKinds": ["panel", "contact", "motion", "smoke", "co"],
+  "includeNames": [],
+  "excludeNames": []
+}

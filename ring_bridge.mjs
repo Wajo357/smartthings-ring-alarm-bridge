@@ -6,6 +6,43 @@ import { RingApi } from "./node_modules/ring-client-api/lib/index.js";
 const HTTP_PORT = 5058;
 const DISCOVER_PORT = 5059;
 const SECRETS_PATH = "/home/pi/ring-bridge/ring_secrets.json";
+const CONFIG_PATH = "/home/pi/ring-bridge/ring_config.json";
+
+function loadFilterConfig() {
+  try {
+    if (fs.existsSync(CONFIG_PATH)) {
+      return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
+    }
+  } catch (e) {
+    console.error("Invalid ring_config.json, ignoring filter:", e.message);
+  }
+  return {};
+}
+
+function isDiscoverable(item, cfg) {
+  if (!item) return false;
+  if (item.kind === "panel") return true;
+  if (Array.isArray(cfg.includeKinds) && cfg.includeKinds.length > 0) {
+    if (!cfg.includeKinds.includes(item.kind)) return false;
+  }
+  const nameLower = (item.name || "").toLowerCase();
+  if (Array.isArray(cfg.excludeNames) && cfg.excludeNames.length > 0) {
+    for (const ex of cfg.excludeNames) {
+      if (ex && nameLower.includes(String(ex).toLowerCase())) return false;
+    }
+  }
+  if (Array.isArray(cfg.includeNames) && cfg.includeNames.length > 0) {
+    let matched = false;
+    for (const inc of cfg.includeNames) {
+      if (inc && nameLower.includes(String(inc).toLowerCase())) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) return false;
+  }
+  return true;
+}
 
 const state = {
   ready: false,
@@ -143,11 +180,16 @@ udp.bind(DISCOVER_PORT);
 const server = http.createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   if (req.method === "GET" && req.url.startsWith("/api/devices")) {
+    const cfg = loadFilterConfig();
+    const list = Array.from(state.devices.values()).map((d) => ({
+      ...d,
+      discoverable: isDiscoverable(d, cfg),
+    }));
     res.writeHead(200);
     res.end(JSON.stringify({
       ready: state.ready,
       location: state.locationName,
-      devices: Array.from(state.devices.values()),
+      devices: list,
     }));
     return;
   }

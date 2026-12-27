@@ -12,6 +12,27 @@ components:
     categories:
       - name: SecurityPanel
 preferences:
+  - name: includeContact
+    title: Include Contact Sensors on Scan
+    description: Create SmartThings devices for Ring door/window contact sensors
+    required: false
+    preferenceType: boolean
+    definition:
+      default: true
+  - name: includeMotion
+    title: Include Motion Sensors on Scan
+    description: Create SmartThings devices for Ring motion detectors
+    required: false
+    preferenceType: boolean
+    definition:
+      default: true
+  - name: includeSafety
+    title: Include Smoke & CO Alarms on Scan
+    description: Create SmartThings devices for Ring smoke and CO alarms
+    required: false
+    preferenceType: boolean
+    definition:
+      default: true
   - name: bridgeIpOverride
     title: Ring Bridge IP Override
     description: Auto-detected via UDP 5059; only needed across VLANs
