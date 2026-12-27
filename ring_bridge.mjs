@@ -25,8 +25,8 @@ function saveSecrets(newRefreshToken) {
   fs.writeFileSync(SECRETS_PATH, JSON.stringify({ refreshToken: newRefreshToken }, null, 2), { mode: 0o600 });
 }
 
-function mapDevice(d) {
-  const data = d.data || {};
+function mapDevice(d, overrideData = null) {
+  const data = overrideData || d.data || {};
   const zid = d.zid;
   const type = d.deviceType || "";
   const battery = typeof data.batteryLevel === "number" ? data.batteryLevel : null;
@@ -117,9 +117,14 @@ async function initRing() {
     const mapped = mapDevice(d);
     if (!mapped) continue;
     state.devices.set(d.zid, mapped);
-    d.onData.subscribe(() => {
-      const updated = mapDevice(d);
-      if (updated) state.devices.set(d.zid, updated);
+    d.onData.subscribe((newData) => {
+      const updated = mapDevice(d, newData);
+      if (updated) {
+        state.devices.set(d.zid, updated);
+        if (updated.kind === "contact" || updated.kind === "motion") {
+          console.log(`[Event] ${updated.name}: ${updated.contact || updated.motion}`);
+        }
+      }
     });
   }
   state.ready = true;
