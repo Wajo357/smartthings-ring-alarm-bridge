@@ -5,8 +5,41 @@ import { RingApi } from "./node_modules/ring-client-api/lib/index.js";
 
 const HTTP_PORT = 5058;
 const DISCOVER_PORT = 5059;
+const MAX_REQUEST_BYTES = 16 * 1024;
 const SECRETS_PATH = "/home/pi/ring-bridge/ring_secrets.json";
 const CONFIG_PATH = "/home/pi/ring-bridge/ring_config.json";
+
+function readJsonBody(req, res, callback) {
+  let body = "";
+  let rejected = false;
+  req.on("data", (chunk) => {
+    if (rejected) return;
+    body += chunk;
+    if (Buffer.byteLength(body, "utf8") > MAX_REQUEST_BYTES) {
+      rejected = true;
+      res.writeHead(413);
+      res.end(JSON.stringify({ ok: false, error: "Request body too large" }));
+    }
+  });
+  req.on("error", () => {
+    if (rejected || res.writableEnded) return;
+    rejected = true;
+    res.writeHead(400);
+    res.end(JSON.stringify({ ok: false, error: "Request failed" }));
+  });
+  req.on("end", () => {
+    if (rejected) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(body || "{}");
+    } catch (err) {
+      res.writeHead(400);
+      res.end(JSON.stringify({ ok: false, error: "Invalid JSON" }));
+      return;
+    }
+    callback(parsed);
+  });
+}
 
 function loadFilterConfig() {
   try {
@@ -195,12 +228,9 @@ const server = http.createServer(async (req, res) => {
     }));
     return;
   }
-  if (req.method === "POST" && req.url.startsWith("/api/siren")) {
-    let body = "";
-    req.on("data", (chunk) => (body += chunk));
-    req.on("end", async () => {
+  if (req.method === "POST" && req.url === "/api/siren") {
+    readJsonBody(req, res, async (parsed) => {
       try {
-        const parsed = JSON.parse(body || "{}");
         const action = String(parsed.action || "").toLowerCase();
         if (!state.location) throw new Error("Location not ready");
         if (action === "on" || action === "siren" || action === "both") {
@@ -219,12 +249,9 @@ const server = http.createServer(async (req, res) => {
     });
     return;
   }
-  if (req.method === "POST" && req.url.startsWith("/api/mode")) {
-    let body = "";
-    req.on("data", (chunk) => (body += chunk));
-    req.on("end", async () => {
+  if (req.method === "POST" && req.url === "/api/mode") {
+    readJsonBody(req, res, async (parsed) => {
       try {
-        const parsed = JSON.parse(body || "{}");
         const target = String(parsed.mode || "").toLowerCase();
         if (!state.location) throw new Error("Location not ready");
         const faultedZids = Array.from(state.devices.values())
