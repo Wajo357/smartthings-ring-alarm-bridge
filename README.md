@@ -94,3 +94,9 @@ By default, scanning adds the Ring Alarm Panel plus all connected Contact, Motio
 - **Devices not found during Scan:** Verify the service is running with `sudo systemctl status ring-bridge.service` and confirm UDP port `5059` / TCP port `5058` are not blocked by a local firewall. If your SmartThings Hub and Pi are on different VLANs, open the **Alarm** device in SmartThings → **Settings (⋮)** and enter your Pi's IP address under **Ring Bridge IP Override**.
 - **Setup hangs after `Location: ... (Has Hub: true)`:** Confirm you authenticated using the **Location Owner** Ring account rather than a Shared User account.
 - **View live bridge logs:** `sudo journalctl -u ring-bridge.service -f`
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details. Provided "as is", without warranty of any kind.
