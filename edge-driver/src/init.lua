@@ -126,7 +126,7 @@ local function sync_all(driver)
   end
 end
 
-local function discovery_handler(driver, _, should_continue)
+local function discovery_handler(driver, _, _should_continue)
   local ip = discover_bridge(driver)
   if not ip then
     log.warn("Ring Bridge not discovered on UDP 5059")
@@ -195,7 +195,7 @@ local function command_alarm(driver, device, command)
   end
 end
 
-local function device_init(driver, device)
+local function device_init(driver, _device)
   cosock.spawn(function() sync_all(driver) end)
 end
 
