@@ -1,0 +1,11 @@
+name: ring-smoke
+components:
+  - id: main
+    label: Ring Smoke Alarm
+    capabilities:
+      - id: smokeDetector
+        version: 1
+      - id: battery
+        version: 1
+    categories:
+      - name: SmokeDetector

@@ -1,0 +1,6 @@
+ring_secrets.json
+*secrets*.json
+node/
+node_modules/
+*.zip
+*.tar.xz

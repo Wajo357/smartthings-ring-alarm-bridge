@@ -1,0 +1,22 @@
+name: ring-panel
+components:
+  - id: main
+    label: Ring Alarm Panel
+    capabilities:
+      - id: yellowdrum27443.ringAlarmMode
+        version: 1
+      - id: alarm
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: SecurityPanel
+preferences:
+  - name: bridgeIpOverride
+    title: Ring Bridge IP Override
+    description: Auto-detected via UDP 5059; only needed across VLANs
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""

@@ -1,0 +1,11 @@
+name: ring-contact
+components:
+  - id: main
+    label: Ring Contact Sensor
+    capabilities:
+      - id: contactSensor
+        version: 1
+      - id: battery
+        version: 1
+    categories:
+      - name: ContactSensor

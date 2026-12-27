@@ -1,0 +1,5 @@
+name: "Ring Alarm Bridge"
+packageKey: "ring-alarm-lan-bridge"
+permissions:
+  lan: {}
+  discovery: {}

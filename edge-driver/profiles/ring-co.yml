@@ -1,0 +1,11 @@
+name: ring-co
+components:
+  - id: main
+    label: Ring CO Alarm
+    capabilities:
+      - id: carbonMonoxideDetector
+        version: 1
+      - id: battery
+        version: 1
+    categories:
+      - name: SmokeDetector
