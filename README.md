@@ -7,11 +7,12 @@ Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ri
 ---
 
 ## Features
-- **Alarm Panel Control & Status:** Switch between **Disarmed**, **Armed Home**, and **Armed Away** directly from SmartThings or SmartThings Routines.
+- **Alarm Panel Control & Status:** Switch between **Disarmed**, **Armed Home**, and **Armed Away** directly from the SmartThings app or SmartThings Routines.
 - **Automatic Sensor Bypass:** Automatically bypasses open, faulted, or offline (`commStatus: error`) sensors when arming so SmartThings automations never fail silently.
-- **Physical Siren Control:** Trigger (`Siren` / `Siren and strobe`) or silence (`Off`) the physical Ring Base Station siren.
+- **Physical Siren Control:** Trigger (`Siren` / `Siren and strobe`) or silence (`Off`) the physical Ring Base Station siren from SmartThings.
 - **Real-Time Sensors (<1s Push Updates):** Exposes Ring Door/Window Contact Sensors (`contactSensor`), Motion Detectors (`motionSensor`), Smoke Alarms (`smokeDetector`), and CO Alarms (`carbonMonoxideDetector`) with live `battery` percentage.
 - **Automatic Online/Offline Sync:** Marks sensors as `Offline` in SmartThings whenever Ring reports a communication error, and restores `Online` automatically when they reconnect.
+- **Selective Scan Filtering:** Choose which device categories or specific sensor names are created on scan via in-app toggles or an optional `ring_config.json` file.
 - **Zero-Config LAN Discovery:** SmartThings Edge driver auto-discovers the Raspberry Pi bridge via UDP broadcast on port `5059` (with an optional static IP override in device settings).
 
 ---
@@ -46,13 +47,29 @@ During `./install.sh`:
 ### Step 3: Discover Devices in SmartThings
 1. Open the **SmartThings** mobile app.
 2. Tap **`+` (top-right) → Add device → Scan for nearby devices**.
-3. Within ~5 seconds, your **Alarm** panel and all connected Ring Contact, Motion, Smoke, and CO sensors will appear automatically.
+3. Within ~5 seconds, your **Alarm** panel and all enabled Ring Contact, Motion, Smoke, and CO sensors will appear automatically.
+
+---
+
+## Filtering Which Devices Are Added on Scan
+
+By default, scanning adds the Ring Alarm Panel plus all connected Contact, Motion, Smoke, and CO sensors. You can limit which devices are created in two ways:
+
+1. **In the SmartThings App (Category Toggles):**
+   Open your **Alarm** device in SmartThings → tap **⋮ (top-right) → Settings**, and toggle off **Include Contact Sensors on Scan**, **Include Motion Sensors on Scan**, or **Include Smoke & CO Alarms on Scan**.
+2. **Optional `ring_config.json` on the Raspberry Pi (Filter by Name or Type):**
+   Copy `ring_config.example.json` to `ring_config.json` (`cp ring_config.example.json ring_config.json`) and customize `includeKinds`, `includeNames`, or `excludeNames` (all sensors remain tracked internally on the Pi for automatic arming bypass):
+   ```json
+   {
+     "includeKinds": ["panel", "contact", "motion", "smoke", "co"],
+     "includeNames": ["Front Door", "Back Door", "Garage Door"],
+     "excludeNames": ["Living Room Back Left"]
+   }
+   ```
 
 ---
 
 ## Sample SmartThings Routines
-
-Once your devices appear in SmartThings, you can build automations using the **Alarm** panel and individual Ring sensors:
 
 ### 1. Auto-Arm Away When Everyone Leaves
 - **If:** Member location → *Everyone leaves*
@@ -77,21 +94,3 @@ Once your devices appear in SmartThings, you can build automations using the **A
 - **Devices not found during Scan:** Verify the service is running with `sudo systemctl status ring-bridge.service` and confirm UDP port `5059` / TCP port `5058` are not blocked by a local firewall. If your SmartThings Hub and Pi are on different VLANs, open the **Alarm** device in SmartThings → **Settings (⋮)** and enter your Pi's IP address under **Ring Bridge IP Override**.
 - **Setup hangs after `Location: ... (Has Hub: true)`:** Confirm you authenticated using the **Location Owner** Ring account rather than a Shared User account.
 - **View live bridge logs:** `sudo journalctl -u ring-bridge.service -f`
-
----
-
-## Filtering Which Devices Are Added on Scan
-
-By default, scanning adds the Ring Alarm Panel plus all connected Contact, Motion, Smoke, and CO sensors. You can limit which devices are created in two ways:
-
-1. **In the SmartThings App (Category Toggles):**
-   Open your **Alarm** device in SmartThings → tap **⋮ (top-right) → Settings**, and toggle off **Include Contact Sensors on Scan**, **Include Motion Sensors on Scan**, or **Include Smoke & CO Alarms on Scan**.
-2. **Optional `ring_config.json` on the Raspberry Pi (Filter by Name or Type):**
-   Copy `ring_config.example.json` to `ring_config.json` (`cp ring_config.example.json ring_config.json`) and customize `includeKinds`, `includeNames`, or `excludeNames` (all sensors remain tracked internally on the Pi for automatic arming bypass):
-   ```json
-   {
-     "includeKinds": ["panel", "contact", "motion", "smoke", "co"],
-     "includeNames": ["Front Door", "Back Door", "Garage Door"],
-     "excludeNames": ["Living Room Back Left"]
-   }
-   ```
