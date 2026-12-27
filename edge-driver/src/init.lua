@@ -68,6 +68,21 @@ end
 
 local function apply_state(device, item)
   if not item then return end
+  local sig = table.concat({
+    tostring(item.online),
+    tostring(item.battery),
+    tostring(item.mode),
+    tostring(item.siren),
+    tostring(item.contact),
+    tostring(item.motion),
+    tostring(item.smoke),
+    tostring(item.co)
+  }, "|")
+  if device:get_field("last_sig") == sig then
+    return
+  end
+  device:set_field("last_sig", sig)
+
   if item.online == false then
     device:offline()
     return
@@ -200,12 +215,12 @@ local ring_driver = Driver("ring-alarm-bridge", {
       [capabilities.alarm.commands.both.NAME] = command_alarm
     },
     [capabilities.refresh.ID] = {
-      [capabilities.refresh.commands.refresh.NAME] = function(driver) sync_all(driver) end
+      [capabilities.refresh.commands.refresh.NAME] = function(driver) for _, d in ipairs(driver:get_devices()) do d:set_field("last_sig", nil) end sync_all(driver) end
     }
   }
 })
 
-ring_driver:call_on_schedule(2, function()
+ring_driver:call_on_schedule(5, function()
   sync_all(ring_driver)
 end, "ring-poll")
 

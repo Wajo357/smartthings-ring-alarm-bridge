@@ -155,6 +155,8 @@ async function initRing() {
     if (!mapped) continue;
     state.devices.set(d.zid, mapped);
     d.onData.subscribe((newData) => {
+      const cfg = loadFilterConfig();
+      if (!isDiscoverable(mapped, cfg)) return;
       const updated = mapDevice(d, newData);
       if (updated) {
         state.devices.set(d.zid, updated);
@@ -181,10 +183,10 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   if (req.method === "GET" && req.url.startsWith("/api/devices")) {
     const cfg = loadFilterConfig();
-    const list = Array.from(state.devices.values()).map((d) => ({
-      ...d,
-      discoverable: isDiscoverable(d, cfg),
-    }));
+    const includeAll = req.url.includes("all=1");
+    const list = Array.from(state.devices.values())
+      .map((d) => ({ ...d, discoverable: isDiscoverable(d, cfg) }))
+      .filter((d) => includeAll || d.discoverable);
     res.writeHead(200);
     res.end(JSON.stringify({
       ready: state.ready,
