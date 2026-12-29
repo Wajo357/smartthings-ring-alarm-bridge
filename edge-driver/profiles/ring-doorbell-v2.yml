@@ -1,0 +1,17 @@
+name: ring-doorbell-v2
+components:
+  - id: main
+    label: Ring Doorbell
+    capabilities:
+      - id: motionSensor
+        version: 1
+      - id: yellowdrum27443.personDetection
+        version: 1
+      - id: button
+        version: 1
+      - id: battery
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Camera

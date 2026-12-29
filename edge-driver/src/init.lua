@@ -8,6 +8,7 @@ local json = require "st.json"
 local log = require "log"
 
 local CAP_MODE = capabilities["yellowdrum27443.ringAlarmMode"]
+local CAP_PERSON = capabilities["yellowdrum27443.personDetection"]
 local HTTP_PORT = 5058
 local DISCOVER_PORT = 5059
 local cached_bridge_ip = nil
@@ -17,7 +18,10 @@ local PROFILE_MAP = {
   contact = "ring-contact",
   motion = "ring-motion",
   smoke = "ring-smoke",
-  co = "ring-co"
+  co = "ring-co",
+  spotlight = "ring-spotlight-v2",
+  doorbell = "ring-doorbell-v2",
+  camera = "ring-camera-v2"
 }
 
 local function discover_bridge(driver)
@@ -76,13 +80,20 @@ local function apply_state(device, item)
     tostring(item.contact),
     tostring(item.motion),
     tostring(item.smoke),
-    tostring(item.co)
+    tostring(item.co),
+    tostring(item.light),
+    tostring(item.person),
+    tostring(item.doorbellCount)
   }, "|")
+  local target_prof = PROFILE_MAP[item.kind]
+  if target_prof and device.profile and device.profile.id ~= target_prof then
+    device:try_update_metadata({ profile = target_prof })
+  end
+
   if device:get_field("last_sig") == sig then
     return
   end
   device:set_field("last_sig", sig)
-
   if item.online == false then
     device:offline()
     return
@@ -103,6 +114,31 @@ local function apply_state(device, item)
     device:emit_event(capabilities.smokeDetector.smoke(item.smoke == "detected" and "detected" or "clear"))
   elseif item.kind == "co" then
     device:emit_event(capabilities.carbonMonoxideDetector.carbonMonoxide(item.co == "detected" and "detected" or "clear"))
+  elseif item.kind == "spotlight" then
+    device:emit_event(item.light == "on" and capabilities.switch.switch.on() or capabilities.switch.switch.off())
+    device:emit_event(capabilities.motionSensor.motion(item.motion == "active" and "active" or "inactive"))
+    device:emit_event(CAP_PERSON.person(item.person == "detected" and "Detected" or "Clear"))
+    if device.profile.components.siren then
+      device:emit_component_event(device.profile.components.siren,
+        item.siren == "siren" and capabilities.switch.switch.on() or capabilities.switch.switch.off())
+    end
+  elseif item.kind == "doorbell" then
+    device:emit_event(capabilities.motionSensor.motion(item.motion == "active" and "active" or "inactive"))
+    device:emit_event(CAP_PERSON.person(item.person == "detected" and "Detected" or "Clear"))
+    local prev_db = device:get_field("last_db_count")
+    if type(item.doorbellCount) == "number" then
+      if prev_db ~= nil and item.doorbellCount > prev_db then
+        device:emit_event(capabilities.button.button.pushed({ state_change = true }))
+      end
+      device:set_field("last_db_count", item.doorbellCount)
+    end
+  elseif item.kind == "camera" then
+    device:emit_event(capabilities.motionSensor.motion(item.motion == "active" and "active" or "inactive"))
+    device:emit_event(CAP_PERSON.person(item.person == "detected" and "Detected" or "Clear"))
+    if device.profile.components.siren then
+      device:emit_component_event(device.profile.components.siren,
+        item.siren == "siren" and capabilities.switch.switch.on() or capabilities.switch.switch.off())
+    end
   end
 end
 
@@ -138,12 +174,18 @@ local function discovery_handler(driver, _, _should_continue)
   local inc_contact = true
   local inc_motion = true
   local inc_safety = true
+  local inc_cam_lights = true
+  local inc_doorbells = false
+  local inc_cameras = false
   for _, dev in ipairs(driver:get_devices()) do
     existing[dev.device_network_id] = true
     if dev.preferences then
       if dev.preferences.includeContact == false then inc_contact = false end
       if dev.preferences.includeMotion == false then inc_motion = false end
       if dev.preferences.includeSafety == false then inc_safety = false end
+      if dev.preferences.includeCameraLights == false then inc_cam_lights = false end
+      if dev.preferences.includeDoorbells == true then inc_doorbells = true end
+      if dev.preferences.includeCameras == true then inc_cameras = true end
     end
   end
   for _, item in ipairs(data.devices) do
@@ -152,6 +194,9 @@ local function discovery_handler(driver, _, _should_continue)
     if item.kind == "contact" and not inc_contact then allowed = false end
     if item.kind == "motion" and not inc_motion then allowed = false end
     if (item.kind == "smoke" or item.kind == "co") and not inc_safety then allowed = false end
+    if item.kind == "spotlight" and not inc_cam_lights then allowed = false end
+    if item.kind == "doorbell" and not inc_doorbells then allowed = false end
+    if item.kind == "camera" and not inc_cameras then allowed = false end
     if prof and item.zid and allowed then
       local dni = "ring-" .. item.zid
       if not existing[dni] then
@@ -178,24 +223,55 @@ local function command_set_mode(driver, device, command)
   end
 end
 
+local function command_switch(driver, device, command)
+  local on = (command.command == "on")
+  local comp = command.component or "main"
+  local ip = discover_bridge(driver)
+  if not ip then return end
+  local zid = device.device_network_id:gsub("^ring%-", "")
+  if comp == "siren" then
+    local res = http_json("POST", string.format("http://%s:%d/api/camera-siren", ip, HTTP_PORT), {
+      zid = zid,
+      action = on and "on" or "off"
+    })
+    if res and res.ok and device.profile.components.siren then
+      device:emit_component_event(device.profile.components.siren,
+        on and capabilities.switch.switch.on() or capabilities.switch.switch.off())
+    end
+    return
+  end
+  local res = http_json("POST", string.format("http://%s:%d/api/light", ip, HTTP_PORT), {
+    zid = zid,
+    state = on and "on" or "off"
+  })
+  if res and res.ok then
+    device:emit_event(on and capabilities.switch.switch.on() or capabilities.switch.switch.off())
+  end
+end
+
 local function command_alarm(driver, device, command)
   local cmd_name = command.command
   local ip = discover_bridge(driver)
   if not ip then return end
+  local is_cam = (device.model == "spotlight" or device.model == "camera")
+  local url = is_cam
+    and string.format("http://%s:%d/api/camera-siren", ip, HTTP_PORT)
+    or string.format("http://%s:%d/api/siren", ip, HTTP_PORT)
+  local zid = device.device_network_id:gsub("^ring%-", "")
   if cmd_name == "off" then
-    local res = http_json("POST", string.format("http://%s:%d/api/siren", ip, HTTP_PORT), { action = "off" })
+    local res = http_json("POST", url, { zid = zid, action = "off" })
     if res and res.ok then
       device:emit_event(capabilities.alarm.alarm("off"))
     end
   elseif cmd_name == "siren" or cmd_name == "both" then
-    local res = http_json("POST", string.format("http://%s:%d/api/siren", ip, HTTP_PORT), { action = "on" })
+    local res = http_json("POST", url, { zid = zid, action = "on" })
     if res and res.ok then
       device:emit_event(capabilities.alarm.alarm("siren"))
     end
   end
 end
 
-local function device_init(driver, _device)
+local function device_init(driver, device)
   cosock.spawn(function() sync_all(driver) end)
 end
 
@@ -208,6 +284,10 @@ local ring_driver = Driver("ring-alarm-bridge", {
   capability_handlers = {
     [CAP_MODE.ID] = {
       [CAP_MODE.commands.setAlarmMode.NAME] = command_set_mode
+    },
+    [capabilities.switch.ID] = {
+      [capabilities.switch.commands.on.NAME] = command_switch,
+      [capabilities.switch.commands.off.NAME] = command_switch
     },
     [capabilities.alarm.ID] = {
       [capabilities.alarm.commands.off.NAME] = command_alarm,

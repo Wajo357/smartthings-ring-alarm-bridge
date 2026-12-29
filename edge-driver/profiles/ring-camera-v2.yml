@@ -1,0 +1,20 @@
+name: ring-camera-v2
+components:
+  - id: main
+    label: Ring Camera
+    capabilities:
+      - id: motionSensor
+        version: 1
+      - id: yellowdrum27443.personDetection
+        version: 1
+      - id: battery
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Camera
+  - id: siren
+    label: Siren
+    capabilities:
+      - id: switch
+        version: 1

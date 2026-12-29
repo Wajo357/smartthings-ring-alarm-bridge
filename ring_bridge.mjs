@@ -81,11 +81,46 @@ const state = {
   ready: false,
   locationName: "",
   devices: new Map(),
+  cameras: new Map(),
   panelZid: null,
   location: null,
   pendingMode: null,
   pendingUntil: 0,
 };
+
+function mapCamera(cam, overrideData = null, motionActive = null) {
+  const data = overrideData || cam.data || {};
+  const zid = String(cam.id);
+  const isDoorbell = Boolean(cam.isDoorbot) || /doorbell|doorbot/i.test(`${cam.model || ""} ${cam.deviceType || ""}`);
+  const kind = cam.hasLight ? "spotlight" : (isDoorbell ? "doorbell" : "camera");
+  const prev = state.cameras.get(zid);
+  const motion = motionActive !== null
+    ? (motionActive ? "active" : "inactive")
+    : (prev ? prev.motion : "inactive");
+  const light = data.led_status === "on" ? "on" : "off";
+  const sirenRem = data.siren_status && typeof data.siren_status.seconds_remaining === "number"
+    ? data.siren_status.seconds_remaining
+    : 0;
+  const siren = sirenRem > 0 ? "siren" : "off";
+  const battery = typeof cam.batteryLevel === "number" ? cam.batteryLevel : null;
+  const person = prev ? prev.person : "clear";
+  const doorbellCount = prev ? prev.doorbellCount : 0;
+  return {
+    zid,
+    name: cam.name || (cam.hasLight ? "Ring Spotlight" : "Ring Camera"),
+    kind,
+    hasLight: Boolean(cam.hasLight),
+    hasSiren: Boolean(cam.hasSiren),
+    isDoorbot: Boolean(cam.isDoorbot),
+    online: true,
+    light,
+    motion,
+    person,
+    doorbellCount,
+    siren,
+    battery,
+  };
+}
 
 function loadSecrets() {
   return JSON.parse(fs.readFileSync(SECRETS_PATH, "utf8"));
@@ -199,8 +234,50 @@ async function initRing() {
       }
     });
   }
+  const cameras = hubLoc.cameras || [];
+  for (const cam of cameras) {
+    const mapped = mapCamera(cam);
+    state.cameras.set(mapped.zid, mapped);
+    cam.onData.subscribe((newData) => {
+      const updated = mapCamera(cam, newData);
+      state.cameras.set(updated.zid, updated);
+    });
+    if (cam.onMotionDetected) {
+      cam.onMotionDetected.subscribe((active) => {
+        const updated = mapCamera(cam, null, Boolean(active));
+        state.cameras.set(updated.zid, updated);
+        console.log(`[Motion] ${updated.name}: ${updated.motion}`);
+      });
+    }
+    if (cam.onActiveNotifications) {
+      cam.onActiveNotifications.subscribe((notes) => {
+        const hasPerson = (notes || []).some((n) => {
+          const ding = n?.data?.event?.ding || {};
+          const dt = String(ding.detection_type || ding.subtype || "").toLowerCase();
+          return dt === "human" || dt === "person";
+        });
+        const cur = state.cameras.get(mapped.zid);
+        if (cur) {
+          const nextPerson = hasPerson ? "detected" : "clear";
+          if (cur.person !== nextPerson) {
+            state.cameras.set(mapped.zid, { ...cur, person: nextPerson });
+            console.log(`[Person] ${cur.name}: ${nextPerson}`);
+          }
+        }
+      });
+    }
+    if (cam.onDoorbellPressed) {
+      cam.onDoorbellPressed.subscribe(() => {
+        const cur = state.cameras.get(mapped.zid);
+        if (cur) {
+          state.cameras.set(mapped.zid, { ...cur, doorbellCount: (cur.doorbellCount || 0) + 1 });
+          console.log(`[Doorbell] ${cur.name}: pressed`);
+        }
+      });
+    }
+  }
   state.ready = true;
-  console.log(`Ring Bridge ready (${state.locationName}): ${state.devices.size} exposed devices`);
+  console.log(`Ring Bridge ready (${state.locationName}): ${state.devices.size} alarm devices, ${state.cameras.size} cameras`);
 }
 
 const udp = dgram.createSocket("udp4");
@@ -217,7 +294,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url.startsWith("/api/devices")) {
     const cfg = loadFilterConfig();
     const includeAll = req.url.includes("all=1");
-    const list = Array.from(state.devices.values())
+    const allItems = [
+      ...Array.from(state.devices.values()),
+      ...Array.from(state.cameras.values()),
+    ];
+    const list = allItems
       .map((d) => ({ ...d, discoverable: isDiscoverable(d, cfg) }))
       .filter((d) => includeAll || d.discoverable);
     res.writeHead(200);
@@ -226,6 +307,55 @@ const server = http.createServer(async (req, res) => {
       location: state.locationName,
       devices: list,
     }));
+    return;
+  }
+  if (req.method === "POST" && req.url === "/api/light") {
+    readJsonBody(req, res, async (parsed) => {
+      try {
+        const zid = String(parsed.zid || "");
+        const on = String(parsed.state || "").toLowerCase() === "on";
+        const cam = (state.location && state.location.cameras || []).find((c) => String(c.id) === zid);
+        if (!cam) {
+          res.writeHead(404);
+          res.end(JSON.stringify({ ok: false, error: "Camera not found" }));
+          return;
+        }
+        console.log(`Setting spotlight ${cam.name} -> ${on ? "ON" : "OFF"}`);
+        await cam.setLight(on);
+        const cur = state.cameras.get(zid);
+        if (cur) state.cameras.set(zid, { ...cur, light: on ? "on" : "off" });
+        res.writeHead(200);
+        res.end(JSON.stringify({ ok: true, zid, light: on ? "on" : "off" }));
+      } catch (err) {
+        res.writeHead(500);
+        res.end(JSON.stringify({ ok: false, error: String(err) }));
+      }
+    });
+    return;
+  }
+  if (req.method === "POST" && req.url === "/api/camera-siren") {
+    readJsonBody(req, res, async (parsed) => {
+      try {
+        const zid = String(parsed.zid || "");
+        const action = String(parsed.action || "").toLowerCase();
+        const on = action === "on" || action === "siren" || action === "both";
+        const cam = (state.location && state.location.cameras || []).find((c) => String(c.id) === zid);
+        if (!cam) {
+          res.writeHead(404);
+          res.end(JSON.stringify({ ok: false, error: "Camera not found" }));
+          return;
+        }
+        console.log(`Setting camera siren ${cam.name} -> ${on ? "ON" : "OFF"}`);
+        await cam.setSiren(on);
+        const cur = state.cameras.get(zid);
+        if (cur) state.cameras.set(zid, { ...cur, siren: on ? "siren" : "off" });
+        res.writeHead(200);
+        res.end(JSON.stringify({ ok: true, zid, siren: on ? "siren" : "off" }));
+      } catch (err) {
+        res.writeHead(500);
+        res.end(JSON.stringify({ ok: false, error: String(err) }));
+      }
+    });
     return;
   }
   if (req.method === "POST" && req.url === "/api/siren") {

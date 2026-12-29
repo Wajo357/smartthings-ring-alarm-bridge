@@ -1,6 +1,6 @@
-# Unofficial LAN Bridge for Ring Alarm & SmartThings
+# Unofficial LAN Bridge for Ring Alarm, Cameras & SmartThings
 
-Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ring_bridge.mjs`, HTTP `:5058` / UDP `:5059`) paired with a SmartThings Edge LAN driver (`edge-driver/`) for Ring Alarm Base Stations, Contact Sensors, Motion Detectors, Smoke Alarms, and CO Alarms.
+Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ring_bridge.mjs`, HTTP `:5058` / UDP `:5059`) paired with a SmartThings Edge LAN driver (`edge-driver/`) for Ring Alarm Base Stations, Contact Sensors, Motion Detectors, Smoke/CO Alarms, Floodlight/Spotlight Cams, Video Doorbells, and Ring Cameras.
 
 > **Disclaimer:** This is an unofficial, independent project and is not affiliated with, endorsed by, or supported by Ring, Amazon, or Samsung SmartThings.
 
@@ -10,9 +10,12 @@ Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ri
 - **Alarm Panel Control & Status:** Switch between **Disarmed**, **Armed Home**, and **Armed Away** directly from the SmartThings app or SmartThings Routines.
 - **Automatic Sensor Bypass:** Automatically bypasses open, faulted, or offline (`commStatus: error`) sensors when arming so SmartThings automations never fail silently.
 - **Physical Siren Control:** Trigger (`Siren` / `Siren and strobe`) or silence (`Off`) the physical Ring Base Station siren from SmartThings.
-- **Real-Time Sensors (<1s Push Updates):** Exposes Ring Door/Window Contact Sensors (`contactSensor`), Motion Detectors (`motionSensor`), Smoke Alarms (`smokeDetector`), and CO Alarms (`carbonMonoxideDetector`) with live `battery` percentage.
+- **Real-Time Alarm Sensors (<1s Push Updates):** Exposes Ring Door/Window Contact Sensors (`contactSensor`), Motion Detectors (`motionSensor`), Smoke Alarms (`smokeDetector`), and CO Alarms (`carbonMonoxideDetector`) with live `battery` percentage.
+- **Ring Floodlight & Spotlight Cams (`ring-spotlight-v2`):** Control the built-in floodlight/spotlight (`switch`), trigger or silence the camera's built-in **Siren** (`switch`), and trigger SmartThings Routines on **Motion** (`motionSensor`) or **Person Detection** (`Detected` / `Clear`). *(Note: Live video streaming is not supported in SmartThings LAN Edge drivers.)*
+- **Ring Video Doorbells (`ring-doorbell-v2`):** Exposes **Doorbell Button** (`button` → `pushed` on ring), **Motion** (`motionSensor`), **Person Detection** (`Detected` / `Clear`), and **Battery** level.
+- **Ring Standalone Cameras (`ring-camera-v2`):** Exposes **Motion** (`motionSensor`), **Person Detection** (`Detected` / `Clear`), built-in **Siren** (`switch`), and **Battery** level.
 - **Automatic Online/Offline Sync:** Marks sensors as `Offline` in SmartThings whenever Ring reports a communication error, and restores `Online` automatically when they reconnect.
-- **Selective Scan Filtering:** Choose which device categories or specific sensor names are created on scan via in-app toggles or an optional `ring_config.json` file.
+- **Selective Scan Filtering:** Choose which device categories (`Contact`, `Motion`, `Smoke & CO`, `Spotlights`, `Doorbells`, `Cameras`) or specific device names are created on scan via in-app toggles or an optional `ring_config.json` file.
 - **Zero-Config LAN Discovery:** SmartThings Edge driver auto-discovers the Raspberry Pi bridge via UDP broadcast on port `5059` (with an optional static IP override in device settings).
 
 ---
@@ -47,22 +50,28 @@ During `./install.sh`:
 ### Step 3: Discover Devices in SmartThings
 1. Open the **SmartThings** mobile app.
 2. Tap **`+` (top-right) → Add device → Scan for nearby devices**.
-3. Within ~5 seconds, your **Alarm** panel and all enabled Ring Contact, Motion, Smoke, and CO sensors will appear automatically.
+3. Within ~5 seconds, your **Alarm** panel, enabled Ring Alarm sensors, and **Spotlights** (plus **Doorbells** / **Cameras** if enabled in settings) will appear automatically.
 
 ---
 
 ## Filtering Which Devices Are Added on Scan
 
-By default, scanning adds the Ring Alarm Panel plus all connected Contact, Motion, Smoke, and CO sensors. You can limit which devices are created in two ways:
+By default, scanning adds the Ring Alarm Panel, Contact, Motion, Smoke, CO sensors, and **Spotlights** (`hasLight: true`), while **Doorbells** and **Cameras** default to off so you can opt in selectively. You can customize which devices are created in two ways:
 
 1. **In the SmartThings App (Category Toggles):**
-   Open your **Alarm** device in SmartThings → tap **⋮ (top-right) → Settings**, and toggle off **Include Contact Sensors on Scan**, **Include Motion Sensors on Scan**, or **Include Smoke & CO Alarms on Scan**.
+   Open your **Alarm** device in SmartThings → tap **⋮ (top-right) → Settings**, and toggle:
+   - **Include Contact Sensors on Scan** (default: On)
+   - **Include Motion Sensors on Scan** (default: On)
+   - **Include Smoke & CO Alarms on Scan** (default: On)
+   - **Include Spotlights on Scan** (default: On)
+   - **Include Doorbells on Scan** (default: Off)
+   - **Include Cameras on Scan** (default: Off)
 2. **Optional `ring_config.json` on the Raspberry Pi (Filter by Name or Type):**
    Copy `ring_config.example.json` to `ring_config.json` (`cp ring_config.example.json ring_config.json`) and customize `includeKinds`, `includeNames`, or `excludeNames` (all sensors remain tracked internally on the Pi for automatic arming bypass):
    ```json
    {
-     "includeKinds": ["panel", "contact", "motion", "smoke", "co"],
-     "includeNames": ["Front Door", "Back Door", "Garage Door"],
+     "includeKinds": ["panel", "contact", "motion", "smoke", "co", "spotlight", "doorbell", "camera"],
+     "includeNames": ["Front Door", "Back Door", "Garage Door", "Brinkerhoff Backyard"],
      "excludeNames": ["Living Room Back Left"]
    }
    ```
@@ -84,9 +93,17 @@ By default, scanning adds the Ring Alarm Panel plus all connected Contact, Motio
 - **If:** **Front Door** (Ring Contact Sensor) → *Open* **AND** Time → *Sunset to Sunrise*
 - **Then:** Turn on Entryway / Hallway Lights (and optionally turn off after 5 minutes).
 
-### 4. Emergency Lighting & Siren on Smoke / CO / Intrusion
+### 4. Person Detected Outside → Turn On Driveway / Backyard Floodlights
+- **If:** **Brinkerhoff Driveway** (Ring Spotlight) → *Person Detection: Detected* **AND** Time → *Sunset to Sunrise*
+- **Then:** Turn **ON** **Brinkerhoff Driveway** (and turn **OFF** after 5 minutes).
+
+### 5. Doorbell Ring Announcement
+- **If:** **Front Doorbell** (Ring Doorbell) → *Button: Pressed*
+- **Then:** Send a push notification or announce *"Someone is at the front door"* on smart speakers.
+
+### 6. Emergency Lighting & Siren on Smoke / CO / Intrusion
 - **If:** **Smoke Alarm** → *Smoke detected* **OR** **CO Alarm** → *Carbon monoxide detected* **OR** **Alarm** → *Siren*
-- **Then:** Turn on all indoor lights to 100% brightness and send a high-priority notification.
+- **Then:** Turn on all indoor lights to 100% brightness, turn on Ring Floodlight **Sirens**, and send a high-priority notification.
 
 ---
 
