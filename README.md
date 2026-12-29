@@ -71,7 +71,7 @@ By default, scanning adds all Ring Alarm and camera categories (Panel, Contact, 
    ```json
    {
      "includeKinds": ["panel", "contact", "motion", "smoke", "co", "spotlight", "doorbell", "camera"],
-     "includeNames": ["Front Door", "Back Door", "Garage Door", "Brinkerhoff Backyard"],
+     "includeNames": ["Front Door", "Back Door", "Garage Door", "Backyard Spotlight"],
      "excludeNames": ["Living Room Back Left"]
    }
    ```
@@ -94,8 +94,8 @@ By default, scanning adds all Ring Alarm and camera categories (Panel, Contact, 
 - **Then:** Turn on Entryway / Hallway Lights (and optionally turn off after 5 minutes).
 
 ### 4. Person Detected Outside → Turn On Driveway / Backyard Floodlights
-- **If:** **Brinkerhoff Driveway** (Ring Spotlight) → *Person Detection: Detected* **AND** Time → *Sunset to Sunrise*
-- **Then:** Turn **ON** **Brinkerhoff Driveway** (and turn **OFF** after 5 minutes).
+- **If:** **Driveway Spotlight** (Ring Spotlight) → *Person Detection: Detected* **AND** Time → *Sunset to Sunrise*
+- **Then:** Turn **ON** **Driveway Spotlight** (and turn **OFF** after 5 minutes).
 
 ### 5. Doorbell Ring Announcement
 - **If:** **Front Doorbell** (Ring Doorbell) → *Button: Pressed*
