@@ -175,8 +175,8 @@ local function discovery_handler(driver, _, _should_continue)
   local inc_motion = true
   local inc_safety = true
   local inc_cam_lights = true
-  local inc_doorbells = false
-  local inc_cameras = false
+  local inc_doorbells = true
+  local inc_cameras = true
   for _, dev in ipairs(driver:get_devices()) do
     existing[dev.device_network_id] = true
     if dev.preferences then
@@ -184,8 +184,8 @@ local function discovery_handler(driver, _, _should_continue)
       if dev.preferences.includeMotion == false then inc_motion = false end
       if dev.preferences.includeSafety == false then inc_safety = false end
       if dev.preferences.includeCameraLights == false then inc_cam_lights = false end
-      if dev.preferences.includeDoorbells == true then inc_doorbells = true end
-      if dev.preferences.includeCameras == true then inc_cameras = true end
+      if dev.preferences.includeDoorbells == false then inc_doorbells = false end
+      if dev.preferences.includeCameras == false then inc_cameras = false end
     end
   end
   for _, item in ipairs(data.devices) do

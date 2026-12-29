@@ -46,14 +46,14 @@ preferences:
     required: false
     preferenceType: boolean
     definition:
-      default: false
+      default: true
   - name: includeCameras
     title: Include Cameras on Scan
     description: Create SmartThings devices for Ring cameras without lights
     required: false
     preferenceType: boolean
     definition:
-      default: false
+      default: true
   - name: bridgeIpOverride
     title: Ring Bridge IP Override
     description: Auto-detected via UDP 5059; only needed across VLANs

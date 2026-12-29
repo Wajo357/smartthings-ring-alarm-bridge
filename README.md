@@ -56,7 +56,7 @@ During `./install.sh`:
 
 ## Filtering Which Devices Are Added on Scan
 
-By default, scanning adds the Ring Alarm Panel, Contact, Motion, Smoke, CO sensors, and **Spotlights** (`hasLight: true`), while **Doorbells** and **Cameras** default to off so you can opt in selectively. You can customize which devices are created in two ways:
+By default, scanning adds all Ring Alarm and camera categories (Panel, Contact, Motion, Smoke, CO, Spotlights, Doorbells, and Cameras). You can customize which devices are created in two ways:
 
 1. **In the SmartThings App (Category Toggles):**
    Open your **Alarm** device in SmartThings → tap **⋮ (top-right) → Settings**, and toggle:
@@ -64,8 +64,8 @@ By default, scanning adds the Ring Alarm Panel, Contact, Motion, Smoke, CO senso
    - **Include Motion Sensors on Scan** (default: On)
    - **Include Smoke & CO Alarms on Scan** (default: On)
    - **Include Spotlights on Scan** (default: On)
-   - **Include Doorbells on Scan** (default: Off)
-   - **Include Cameras on Scan** (default: Off)
+   - **Include Doorbells on Scan** (default: On)
+   - **Include Cameras on Scan** (default: On)
 2. **Optional `ring_config.json` on the Raspberry Pi (Filter by Name or Type):**
    Copy `ring_config.example.json` to `ring_config.json` (`cp ring_config.example.json ring_config.json`) and customize `includeKinds`, `includeNames`, or `excludeNames` (all sensors remain tracked internally on the Pi for automatic arming bypass):
    ```json
