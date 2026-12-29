@@ -127,7 +127,7 @@ local function apply_state(device, item)
     device:emit_event(CAP_PERSON.person(item.person == "detected" and "Detected" or "Clear"))
     local prev_db = device:get_field("last_db_count")
     if type(item.doorbellCount) == "number" then
-      if prev_db ~= nil and item.doorbellCount > prev_db then
+      if prev_db ~= nil and item.doorbellCount ~= prev_db and item.doorbellCount > 0 then
         device:emit_event(capabilities.button.button.pushed({ state_change = true }))
       end
       device:set_field("last_db_count", item.doorbellCount)
@@ -272,6 +272,9 @@ local function command_alarm(driver, device, command)
 end
 
 local function device_init(driver, device)
+  if device:supports_capability_by_id("button") then
+    device:emit_event(capabilities.button.supportedButtonValues({ "pushed" }, { visibility = { displayed = false } }))
+  end
   cosock.spawn(function() sync_all(driver) end)
 end
 
