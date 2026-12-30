@@ -104,6 +104,7 @@ function mapCamera(cam, overrideData = null, motionActive = null) {
   const siren = sirenRem > 0 ? "siren" : "off";
   const battery = typeof cam.batteryLevel === "number" ? cam.batteryLevel : null;
   const person = prev ? prev.person : "clear";
+  const pkg = prev ? prev.pkg : "clear";
   const doorbellCount = prev ? prev.doorbellCount : 0;
   return {
     zid,
@@ -116,6 +117,7 @@ function mapCamera(cam, overrideData = null, motionActive = null) {
     light,
     motion,
     person,
+    pkg,
     doorbellCount,
     siren,
     battery,
@@ -256,12 +258,26 @@ async function initRing() {
           const dt = String(ding.detection_type || ding.subtype || "").toLowerCase();
           return dt === "human" || dt === "person";
         });
+        const hasPackage = (notes || []).some((n) => {
+          const ev = n?.data?.event || {};
+          const ding = ev.ding || {};
+          const cv = ev.cv_properties || ding.cv_properties || {};
+          const fields = [
+            ding.detection_type,
+            ding.subtype,
+            cv.detection_type,
+            ...(Array.isArray(cv.detection_types) ? cv.detection_types.map((x) => typeof x === "string" ? x : x?.type || x?.name || "") : [])
+          ].map((v) => String(v || "").toLowerCase());
+          return fields.some((f) => f === "package" || f === "package_delivery" || f.includes("package"));
+        });
         const cur = state.cameras.get(mapped.zid);
         if (cur) {
           const nextPerson = hasPerson ? "detected" : "clear";
-          if (cur.person !== nextPerson) {
-            state.cameras.set(mapped.zid, { ...cur, person: nextPerson });
-            console.log(`[Person] ${cur.name}: ${nextPerson}`);
+          const nextPkg = hasPackage ? "detected" : "clear";
+          if (cur.person !== nextPerson || cur.pkg !== nextPkg) {
+            state.cameras.set(mapped.zid, { ...cur, person: nextPerson, pkg: nextPkg });
+            if (cur.person !== nextPerson) console.log(`[Person] ${cur.name}: ${nextPerson}`);
+            if (cur.pkg !== nextPkg) console.log(`[Package] ${cur.name}: ${nextPkg}`);
           }
         }
       });

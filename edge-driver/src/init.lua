@@ -9,6 +9,7 @@ local log = require "log"
 
 local CAP_MODE = capabilities["yellowdrum27443.ringAlarmMode"]
 local CAP_PERSON = capabilities["yellowdrum27443.personDetection"]
+local CAP_PKG = capabilities["yellowdrum27443.packageDetection"]
 local HTTP_PORT = 5058
 local DISCOVER_PORT = 5059
 local cached_bridge_ip = nil
@@ -20,7 +21,7 @@ local PROFILE_MAP = {
   smoke = "ring-smoke",
   co = "ring-co",
   spotlight = "ring-spotlight-v2",
-  doorbell = "ring-doorbell-v2",
+  doorbell = "ring-doorbell-v3",
   camera = "ring-camera-v2"
 }
 
@@ -83,6 +84,7 @@ local function apply_state(device, item)
     tostring(item.co),
     tostring(item.light),
     tostring(item.person),
+    tostring(item.pkg),
     tostring(item.doorbellCount)
   }, "|")
   local target_prof = PROFILE_MAP[item.kind]
@@ -125,6 +127,7 @@ local function apply_state(device, item)
   elseif item.kind == "doorbell" then
     device:emit_event(capabilities.motionSensor.motion(item.motion == "active" and "active" or "inactive"))
     device:emit_event(CAP_PERSON.person(item.person == "detected" and "Detected" or "Clear"))
+    device:emit_event(CAP_PKG.package(item.pkg == "detected" and "Detected" or "Clear"))
     local prev_db = device:get_field("last_db_count")
     if type(item.doorbellCount) == "number" then
       if prev_db ~= nil and item.doorbellCount ~= prev_db and item.doorbellCount > 0 then
