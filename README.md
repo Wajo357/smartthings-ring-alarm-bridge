@@ -12,7 +12,7 @@ Community-built bridge running on a Raspberry Pi or always-on Linux machine (`ri
 - **Physical Siren Control:** Trigger (`Siren` / `Siren and strobe`) or silence (`Off`) the physical Ring Base Station siren from SmartThings.
 - **Real-Time Alarm Sensors (<1s Push Updates):** Exposes Ring Door/Window Contact Sensors (`contactSensor`), Motion Detectors (`motionSensor`), Smoke Alarms (`smokeDetector`), and CO Alarms (`carbonMonoxideDetector`) with live `battery` percentage.
 - **Ring Floodlight & Spotlight Cams (`ring-spotlight-v2`):** Control the built-in floodlight/spotlight (`switch`), trigger or silence the camera's built-in **Siren** (`switch`), and trigger SmartThings Routines on **Motion** (`motionSensor`) or **Person Detection** (`Detected` / `Clear`). *(Note: Live video streaming is not supported in SmartThings LAN Edge drivers.)*
-- **Ring Video Doorbells (`ring-doorbell-v2`):** Exposes **Doorbell Button** (`button` → `pushed` on ring), **Motion** (`motionSensor`), **Person Detection** (`Detected` / `Clear`), and **Battery** level.
+- **Ring Video Doorbells (`ring-doorbell-v3`):** Exposes **Doorbell Button** (`button` → `pushed` on ring), **Motion** (`motionSensor`), **Person Detection** (`Detected` / `Clear`), **Package Detection** (`Detected` / `Clear`), and **Battery** level.
 - **Ring Standalone Cameras (`ring-camera-v2`):** Exposes **Motion** (`motionSensor`), **Person Detection** (`Detected` / `Clear`), built-in **Siren** (`switch`), and **Battery** level.
 - **Automatic Online/Offline Sync:** Marks sensors as `Offline` in SmartThings whenever Ring reports a communication error, and restores `Online` automatically when they reconnect.
 - **Selective Scan Filtering:** Choose which device categories (`Contact`, `Motion`, `Smoke & CO`, `Spotlights`, `Doorbells`, `Cameras`) or specific device names are created on scan via in-app toggles or an optional `ring_config.json` file.
@@ -101,7 +101,11 @@ By default, scanning adds all Ring Alarm and camera categories (Panel, Contact, 
 - **If:** **Front Doorbell** (Ring Doorbell) → *Button: Pressed*
 - **Then:** Send a push notification or announce *"Someone is at the front door"* on smart speakers.
 
-### 6. Emergency Lighting & Siren on Smoke / CO / Intrusion
+### 6. Package Delivery Alert
+- **If:** **Front Doorbell** (Ring Doorbell) → *Package Detection: Detected*
+- **Then:** Send a push notification or announce *"A package was just delivered at the front door"* on smart speakers.
+
+### 7. Emergency Lighting & Siren on Smoke / CO / Intrusion
 - **If:** **Smoke Alarm** → *Smoke detected* **OR** **CO Alarm** → *Carbon monoxide detected* **OR** **Alarm** → *Siren*
 - **Then:** Turn on all indoor lights to 100% brightness, turn on Ring Floodlight **Sirens**, and send a high-priority notification.
 
